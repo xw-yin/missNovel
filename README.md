@@ -1,35 +1,50 @@
-# Novel Inlay 0.8.2
+# Novel Inlay 0.9.0
 
-An IntelliJ Platform plugin for reading TXT novels beside the caret without modifying source code. Includes a local bookshelf, chapter navigation, manual or timed paging, and persistent reading progress.
+An IntelliJ Platform plugin for reading TXT and EPUB novels beside the caret without modifying source code. Includes a local bookshelf, chapter navigation, manual or timed paging, and persistent reading progress.
 
-在 Android Studio / IntelliJ IDEA 光标上方，以注释样式阅读本地 TXT 小说。文字由编辑器 Block Inlay 绘制，不进入 Document、源文件、剪贴板代码或 Git diff。
+在 Android Studio / IntelliJ IDEA 光标上方，以注释样式阅读本地 TXT / EPUB 小说。文字由编辑器 Block Inlay 绘制，不进入 Document、源文件、剪贴板代码或 Git diff。
 
 ## 安装和使用
 
 1. Android Studio / IntelliJ IDEA → **Settings / Preferences → Plugins → 齿轮 → Install Plugin from Disk…**。
-2. 选择 `dist/novel-inlay-0.8.2.zip`，按 IDE 提示重启。
-3. 打开项目和代码文件，在 **Tools → Novel Inlay → 导入 TXT 小说…** 选择小说。可先用附带的 `sample.txt`。
+2. 选择 `dist/novel-inlay-0.9.0.zip`，按 IDE 提示重启。
+3. 打开项目和代码文件，在 **Tools → Novel Inlay → 导入 TXT / EPUB 小说…** 选择 TXT 或 EPUB 小说。可先用附带的 `sample.txt`；构建测试还会生成原创 EPUB 示例 `build/sample.epub`。
 4. 点击代码，小说就会出现在主光标上方；默认每 8 秒自动前进一页。
 5. **Tools → Novel Inlay → 设置翻段间隔…** 可输入 **1–3600 秒**的整数。修改后重新计时，不会把手动模式切回自动。
 6. **Tools → Novel Inlay → 切换为手动翻段（点击小说）** 会停止自动翻段。此时**左键单击小说显示区域**即可显示下一页。想恢复轮播，选择 **开启自动翻段**。
 7. **Tools → Novel Inlay → 选择章节…** 打开章节目录，输入章节号或标题可筛选，点击或按回车跳转；列表默认选中当前章节。右键小说文字也能选择章节。
 8. **Tools → Novel Inlay → 设置显示行数…** 可设置一次显示 **1–10 行正文**（默认 1 行），另外显示一行进度提示。设置立即生效；书尾剩余不足时只显示剩余行。
-9. **Tools → Novel Inlay → 关闭小说显示** 立即隐藏小说并停止计时。之后选择 **开启小说显示** 从原位置继续；关闭状态会记忆，重启不会自动弹出小说。主动导入 TXT 会重新开启显示。
+9. **Tools → Novel Inlay → 关闭小说显示** 立即隐藏小说并停止计时。之后选择 **开启小说显示** 从原位置继续；关闭状态会记忆，重启不会自动弹出小说。主动导入书籍会重新开启显示。
 10. 右键小说文字也能打开这些菜单，并可选择上一页 / 下一页。自动模式下左键点击也会立即翻到下一页，并重新计时。可在 IDE 的 Keymap 中搜索 `NovelInlay`，自行绑定快捷键。
 
 手动模式保留当前文字，便于慢读；一次点击前进一页（当前设置的正文行数），不向代码插入换行。读到最后一段自动停止，不从头循环。没有增加字体设置。
 
-从 0.1.0–0.8.1 升级时，在 **Install Plugin from Disk…** 中直接选择 0.8.2 安装包并重启 IDE；插件 ID 与数据位置不变，原有小说及进度保留。原来的“暂停”状态对应手动模式；已有间隔设置保留，未设置时默认 8 秒。模式与间隔会保存，重新导入小说也保持当前选择。
+从 0.1.0–0.8.3 升级时，在 **Install Plugin from Disk…** 中直接选择 0.9.0 安装包并重启 IDE；插件 ID 与数据位置不变，原有小说及进度保留。原来的“暂停”状态对应手动模式；已有间隔设置保留，未设置时默认 8 秒。模式与间隔会保存，重新导入小说也保持当前选择。
 
 ## 我的书架
 
 选择 **Tools → Novel Inlay → 我的书架…** 查看已导入和下载的本地小说。当前正在阅读的书排在最前面，列表显示书名和上次阅读段落；输入书名可筛选，单击或按回车打开。
 
-每本书分别记忆段落和段内位置，来回切换不必从头翻。切换会重新开启小说显示，自动 / 手动模式、行数和间隔保持原设置。相同内容重复导入只保留一份缓存；不同内容保留为不同书籍。书架从插件缓存读取，原始 TXT 移动或删除后仍能切换，全程无需联网。未导入插件的电脑文件仍需先通过“导入 TXT 小说…”加入。
+每本书分别记忆段落和段内位置，来回切换不必从头翻。切换会重新开启小说显示，自动 / 手动模式、行数和间隔保持原设置。相同内容重复导入只保留一份缓存；不同内容保留为不同书籍。书架从插件缓存读取，原始 TXT / EPUB 移动或删除后仍能切换，全程无需联网。未导入插件的电脑文件仍需先通过“导入 TXT / EPUB 小说…”加入。
 
 升级后会自动发现旧缓存。旧版只保存最后阅读书籍的书名，其他旧缓存使用“旧缓存 + 编号 + 正文开头”帮助辨认；打开后继续原有进度。从此版本开始保存所有成功导入书籍的名字。已丢失的缓存不列出，损坏的缓存打开时会报错并保留当前书及进度。
 
 本版书架提供列表、筛选和切换，暂不提供删除或重命名。
+
+## EPUB 导入
+
+0.9.0 新增不带 DRM 的文字型 EPUB 2 / EPUB 3 本地导入。使用同一个“导入 TXT / EPUB 小说…”入口；扩展名不区分大小写。书架优先显示 EPUB 元数据中的书名，缺失时使用文件名。
+
+按 OPF 的 spine 顺序读取正文，不按 ZIP 内文件顺序排列；跳过 `linear="no"` 的辅助内容。优先读取 EPUB 3 导航目录或 EPUB 2 NCX 目录，支持文件和片段锚点跳转；没有目录的正文使用 h1–h6 标题，仍无标题时使用原有文本章节识别。正文中额外的 h1–h6 标题也可加入章节列表。
+
+导入后转为纯文本，保留文字、段落和章节；沿用光标旁显示、行数设置、自动 / 手动翻页、书架切换及阅读进度。章节目录另存为 `<内容 SHA-256>.chapters`，与 `.txt` 缓存一起保留，因此删除或移动源 EPUB 后仍可阅读、跳章及重启续读。旧 TXT 缓存无需迁移。相同提取正文按现有内容摘要去重。
+
+限制：
+
+- 不保留字体、CSS、插图、表格版式、音视频或交互内容，不做 OCR；纯图片和加密正文会提示不支持。仅混淆字体而正文未加密的 EPUB 可以导入。
+- EPUB 文件最多 50 MiB；内部文件最多 10000 个；单个 XML/XHTML 资源最多 8 MiB，累计读取解压资源最多 40 MiB，提取正文最多 20 MiB；EPUB 章节最多 10000 个，书名和目录名称最多保留 200 个 Unicode 码点。
+- 正文需为有效 XHTML。格式损坏、缺少引用资源、外部资源路径、异常 XML 实体或不支持的正文类型会提示错误，并保留当前书籍和进度。支持常用 XHTML 字符实体，其他命名实体可能需要先转换为 Unicode。
+- 全程离线解析，不执行脚本、不访问外部 DTD、不向磁盘解压书内文件。导入可取消。
 
 ## 搜索并下载小说
 
@@ -74,11 +89,18 @@ An IntelliJ Platform plugin for reading TXT novels beside the caret without modi
 
 ## 兼容范围
 
-最低要求 **IntelliJ IDEA 2024.3 / IntelliJ Platform 243**，上限为 **2026.2.x / 262.***。Android Studio 按 About 中的底层平台 Build 判断，不直接按产品年份判断。插件仍使用 Android Studio 2024.3.2 的 SDK 和 JBR 21 构建，保证基线不随上限一起提高。
+最低要求 **IntelliJ IDEA 2024.3 / IntelliJ Platform 243**，上限为 **2026.3.x / 263.***。Android Studio 按 About 中的底层平台 Build 判断，不直接按产品年份判断。交付包使用本机 DevEco Studio 的 IntelliJ Platform 243 SDK 和 JBR 25 构建，保持 Java 21 字节码（`--release 21`），基线不随上限一起提高。
 
-0.8.2 扩大兼容范围，阅读功能及数据格式不变。高版本可能删除或修改平台 API，因此每次扩大上限都应运行官方 Plugin Verifier，不能仅凭版本号承诺兼容。
+0.9.0 新增 EPUB 导入并保留 0.8.3 的兼容范围。高版本可能删除或修改平台 API，因此每次扩大上限都应运行官方 Plugin Verifier，不能仅凭版本号承诺兼容。
 
-验证范围：
+0.9.0 验证结果：
+
+- Android Studio（AI-263.7307.200.2631.16922150）：Plugin Verifier 1.411 离线检查结果为 `Compatible`；隔离 IDE 的 TXT / EPUB 导入、书架切换、真实编辑器 Inlay、翻页、章节跳转、显示设置、源文件完整性和两个进程间的进度恢复测试通过。
+- IntelliJ IDEA 2026.2.5（IU-262.12573.28）：同一交付包的 Plugin Verifier 1.411 离线检查结果为 `Compatible`。
+- 文本、分页、计时、书架、本地 HTTP 搜索 / 下载和 EPUB 2/3 解析测试通过；EPUB 测试覆盖阅读顺序、书名、目录锚点、章节缓存、无目录回退、字符实体、损坏 / 超限 / 加密输入、路径与 XML 处理及取消；交付包不含测试入口。此次未运行前台 GUI 自动化或线上小说网站测试。
+- 使用 DevEco Studio 243 SDK 编译通过；Verifier 将其 `DS` 产品代码识别为 DataSpell，无法识别其核心插件，因此本次没有完成 243 的 Verifier 复验。以下旧版验证记录不代表本次交付包在这些 IDE 上重新完成验收。
+
+此前版本的验证记录：
 
 - Android Studio 2024.3.2（243.26053.27.2432.13536105）：Plugin Verifier 通过，隔离 IDE 的导入、编辑器 Inlay、书架切换和重启恢复测试通过。
 - WebStorm 2025.1.5（251.28293.17）、CLion 2025.1.5.1（251.28293.43）：Plugin Verifier 通过。WebStorm 隔离启动测试因没有测试环境许可证而未完成。
@@ -94,11 +116,22 @@ An IntelliJ Platform plugin for reading TXT novels beside the caret without modi
 ```bash
 bash build.sh
 python3 smoke-test.py
+# EPUB 导入、书架切换、章节与重启恢复（使用独立沙箱）
+python3 smoke-test.py --epub
 # 可选：打开独立测试窗口，约半分钟检查真实计时、焦点与绘制。
 python3 smoke-test.py --gui
 ```
 
-默认 IDE 目录为 `/Applications/Android Studio.app/Contents`。自定义安装位置可通过 `ANDROID_STUDIO_HOME` 指定；构建和测试脚本目前在 macOS 上验证。
+默认 IDE 目录为 `/Applications/Android Studio.app/Contents`。自定义 SDK / 测试 IDE 安装位置可通过 `ANDROID_STUDIO_HOME` 指定；若 IDE 自带 JBR 缺少 `jar` 等构建工具，可通过 `JAVA_HOME` 指定完整 JDK 21 或更高版本。构建显式禁用不需要的注解处理，避免加载 IDE 附带的处理器。构建和测试脚本目前在 macOS 上验证。
+
+跨版本测试可用 `NOVEL_BUILD_IDE_HOME` 指定最低支持版本的 SDK，`ANDROID_STUDIO_HOME` 指定待测试的新 IDE；测试脚本会用前者构建，再将同一二进制装入后者的隔离环境。例如：
+
+```bash
+JAVA_HOME="/Users/yourname/Applications/Android Studio.app/Contents/jbr/Contents/Home" \
+NOVEL_BUILD_IDE_HOME="/Applications/DevEco-Studio.app/Contents" \
+ANDROID_STUDIO_HOME="/Users/yourname/Applications/Android Studio.app/Contents" \
+python3 smoke-test.py --epub
+```
 
 `build.sh` 编译插件并运行文本核心和本地 HTTP 服务测试，覆盖书架扫描、重复导入、旧缓存名称恢复、缓存完整性、两本书之间的精确位置切换及重启后的书名保存，以及书名与作者联合筛选、作者全名匹配、完整书名排序、单项搜索、限频提示、GBK 搜索表单、结果书名与作者、HTML 实体、去重、无结果 / 异常页面、链接校验、会话重试、跳转边界、下载内容解析、HTML / 超限 / HTTP 错误拒绝和取消。`smoke-test.py` 将测试入口仅加入隔离测试包，使用 `build/smoke/` 下独立的 config、system、plugins、log，不安装到日常 IDE，也不打开用户项目。交付 ZIP 不包含测试入口。
 
@@ -114,6 +147,7 @@ python3 smoke-test.py --gui
 
 - [JetBrains：EditorCustomElementRenderer（243 源码）](https://raw.githubusercontent.com/JetBrains/intellij-community/idea/243.26053.27/platform/editor-ui-api/src/com/intellij/openapi/editor/EditorCustomElementRenderer.java)
 - [JetBrains：Persisting State of Components](https://plugins.jetbrains.com/docs/intellij/persisting-state-of-components.html)
+- [W3C：EPUB 3.3](https://www.w3.org/TR/epub-33/)
 - [JetBrains：Plugin Compatibility](https://plugins.jetbrains.com/docs/intellij/plugin-compatibility.html)
 
 ## 开源许可

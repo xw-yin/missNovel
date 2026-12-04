@@ -1,6 +1,6 @@
 package dev.novelinlay;
 
-import java.io.IOException;
+import java.io.*;
 import java.nio.ByteBuffer;
 import java.nio.charset.*;
 import java.nio.file.*;
@@ -54,6 +54,10 @@ public record NovelBook(String id, String text, List<String> pages, List<Chapter
     }
 
     static NovelBook fromText(String source) throws IOException {
+        return fromText(source, Map.of());
+    }
+
+    static NovelBook fromText(String source, Map<Integer, String> headings) throws IOException {
         String text = source.replace("\r\n", "\n").replace('\r', '\n');
         if (text.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) {
             throw new IOException("转换为 UTF-8 后超过 20 MiB，请先拆分 TXT。");
@@ -63,9 +67,12 @@ public record NovelBook(String id, String text, List<String> pages, List<Chapter
         }
         List<String> pages = new ArrayList<>();
         List<Chapter> chapters = new ArrayList<>();
+        int line = 0;
         for (String paragraph : text.split("\n")) {
             paragraph = paragraph.strip().replace('\t', ' ');
-            if (paragraph.length() <= 80 && HEADING.matcher(paragraph).matches()) {
+            String heading = headings.get(line++);
+            if (heading != null && !paragraph.isEmpty()) chapters.add(new Chapter(heading, pages.size()));
+            else if (headings.isEmpty() && paragraph.length() <= 80 && HEADING.matcher(paragraph).matches()) {
                 chapters.add(new Chapter(paragraph, pages.size()));
             }
             for (int start = 0; start < paragraph.length();) {
@@ -100,6 +107,7 @@ public record NovelBook(String id, String text, List<String> pages, List<Chapter
         Path temp = Files.createTempFile(directory, "import-", ".tmp");
         try {
             Files.writeString(temp, text, StandardCharsets.UTF_8);
+            cacheChapters(directory);
             try {
                 Files.move(temp, directory.resolve(id + ".txt"), StandardCopyOption.ATOMIC_MOVE,
                         StandardCopyOption.REPLACE_EXISTING);
@@ -108,6 +116,47 @@ public record NovelBook(String id, String text, List<String> pages, List<Chapter
             }
         } finally {
             Files.deleteIfExists(temp);
+        }
+    }
+
+    private void cacheChapters(Path directory) throws IOException {
+        Path temp = Files.createTempFile(directory, "chapters-", ".tmp");
+        try {
+            try (var out = new DataOutputStream(Files.newOutputStream(temp))) {
+                out.writeUTF("NovelInlayChapters1");
+                out.writeUTF(id);
+                out.writeInt(chapters.size());
+                for (Chapter chapter : chapters) { out.writeUTF(chapter.title()); out.writeInt(chapter.page()); }
+            }
+            try {
+                Files.move(temp, directory.resolve(id + ".chapters"), StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temp, directory.resolve(id + ".chapters"), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally { Files.deleteIfExists(temp); }
+    }
+
+    NovelBook restoreChapters(Path directory) throws IOException {
+        Path path = directory.resolve(id + ".chapters");
+        if (!Files.exists(path)) return this; // Existing TXT caches need no migration.
+        if (Files.size(path) > 4L * MAX_BYTES) throw new IOException("章节缓存过大，请重新导入书籍。");
+        try (var in = new DataInputStream(Files.newInputStream(path))) {
+            if (!in.readUTF().equals("NovelInlayChapters1") || !in.readUTF().equals(id))
+                throw new IOException("章节缓存无效，请重新导入书籍。");
+            int count = in.readInt();
+            if (count < 0 || count > pages.size()) throw new IOException("章节缓存数量无效。");
+            List<Chapter> restored = new ArrayList<>();
+            int previous = -1;
+            for (int i = 0; i < count; i++) {
+                String title = in.readUTF();
+                int page = in.readInt();
+                if (title.isBlank() || page < previous || page < 0 || page >= pages.size())
+                    throw new IOException("章节缓存位置无效，请重新导入书籍。");
+                restored.add(new Chapter(title, page)); previous = page;
+            }
+            if (in.read() != -1) throw new IOException("章节缓存包含多余数据。");
+            return new NovelBook(id, text, pages, List.copyOf(restored));
         }
     }
 

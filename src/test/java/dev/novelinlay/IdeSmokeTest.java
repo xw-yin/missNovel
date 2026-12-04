@@ -29,7 +29,14 @@ public final class IdeSmokeTest implements ApplicationStarter {
                 Thread.sleep(100);
                 app.invokeAndWait(() -> loaded[0] = reader.hasBook());
             }
-            require(loaded[0], "TXT background import / startup restore");
+            require(loaded[0], "book background import / startup restore");
+            if (Boolean.getBoolean("novel.test.epub")) {
+                require(reader.getState().title.equals("星河旅行"), "EPUB metadata title survives import / restart");
+                require(reader.currentBook().chapters().stream().map(NovelBook.Chapter::title).toList()
+                        .equals(List.of("晨光启程", "远方港口")), "EPUB chapter labels survive import / restart");
+                require(reader.currentBook().pages().get(reader.currentBook().chapters().get(1).page()).equals("抵达"),
+                        "EPUB chapter points to the correct content after import / restart");
+            }
             if (Boolean.getBoolean("novel.test.gui")) {
                 guiTest(app, reader);
                 System.out.println("IDE_SMOKE_PASS gui");

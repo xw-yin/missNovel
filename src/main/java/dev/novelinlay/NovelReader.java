@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Locale;
 import javax.swing.Timer;
 import javax.swing.SwingUtilities;
 
@@ -113,7 +114,13 @@ public final class NovelReader implements PersistentStateComponent<NovelReader.R
             @Override public void run(ProgressIndicator indicator) {
                 try {
                     if (cachedId != null) loaded = NovelShelf.read(cacheDirectory(), cachedId);
-                    else if (remoteUrl == null) loaded = NovelBook.read(path);
+                    else if (remoteUrl == null) {
+                        if (path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".epub")) {
+                            var epub = EpubBook.read(path, indicator::checkCanceled);
+                            loaded = epub.book();
+                            loadedTitle = epub.title();
+                        } else loaded = NovelBook.read(path);
+                    }
                     else {
                         var download = QishuxiaSource.download(remoteUrl, indicator::checkCanceled);
                         loaded = download.book();

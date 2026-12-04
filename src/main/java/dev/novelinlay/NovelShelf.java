@@ -17,8 +17,8 @@ final class NovelShelf {
     static NovelBook read(Path directory, String id) throws IOException {
         if (!validId(id)) throw new IllegalArgumentException("书籍编号无效。");
         NovelBook book = NovelBook.read(directory.resolve(id + ".txt"));
-        if (!book.id().equals(id)) throw new IOException("小说缓存已变化，请重新导入 TXT。");
-        return book;
+        if (!book.id().equals(id)) throw new IOException("小说缓存已变化，请重新导入书籍。");
+        return book.restoreChapters(directory);
     }
 
     static List<Entry> list(Path directory, Map<String, String> titles, Map<String, Integer> positions,

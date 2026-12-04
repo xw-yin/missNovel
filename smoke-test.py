@@ -9,8 +9,12 @@ import zipfile
 
 root = Path(__file__).resolve().parent
 studio = Path(os.environ.get("ANDROID_STUDIO_HOME", "/Applications/Android Studio.app/Contents"))
-sandbox = Path(os.environ.get("NOVEL_TEST_SANDBOX", str(root / "build/smoke"))).resolve()
-subprocess.run(["bash", str(root / "build.sh")], check=True)
+epub = "--epub" in sys.argv
+sandbox = Path(os.environ.get("NOVEL_TEST_SANDBOX", str(root / ("build/smoke-epub" if epub else "build/smoke")))).resolve()
+build_env = os.environ.copy()
+# Compile against the baseline SDK while testing the same binary on a newer IDE.
+build_env["ANDROID_STUDIO_HOME"] = os.environ.get("NOVEL_BUILD_IDE_HOME", str(studio))
+subprocess.run(["bash", str(root / "build.sh")], check=True, env=build_env)
 plugin = sandbox / "plugins/novel-inlay/lib/novel-inlay.jar"
 plugin.parent.mkdir(parents=True, exist_ok=True)
 with zipfile.ZipFile(root / "build/package/novel-inlay/lib/novel-inlay.jar") as source, zipfile.ZipFile(plugin, "w") as target:
@@ -34,7 +38,8 @@ if gui:
 command += [f"-Djava.awt.headless={str(not gui).lower()}", f"-Dnovel.test.gui={str(gui).lower()}",
             f"-Dnovel.test.preview={root / 'preview.png'}", "-Didea.is.unit.test=false", "-Didea.initially.ask.config=false",
             "-Didea.trust.all.projects=true", "-Didea.config.import.enabled=false", "-Dide.no.platform.update=true",
-            f"-Didea.home.path={studio}", f"-Dnovel.test.source={root / 'sample.txt'}"]
+            f"-Didea.home.path={studio}", f"-Dnovel.test.epub={str(epub).lower()}",
+            f"-Dnovel.test.source={root / ('build/sample.epub' if epub else 'sample.txt')}"]
 for name in ("config", "system", "plugins", "log"):
     (sandbox / name).mkdir(exist_ok=True)
     command.append(f"-Didea.{name}.path={sandbox / name}")

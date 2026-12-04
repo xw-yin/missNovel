@@ -117,7 +117,7 @@ public final class ReaderActions {
                 @Override public void onSuccess() {
                     if (project != null && project.isDisposed()) return;
                     if (entries.isEmpty()) {
-                        Messages.showInfoMessage(project, "书架还是空的，请先导入本地 TXT 或搜索下载小说。", "我的书架");
+                        Messages.showInfoMessage(project, "书架还是空的，请先导入本地 TXT / EPUB 或搜索下载小说。", "我的书架");
                         return;
                     }
                     JBPopupFactory.getInstance().createPopupChooserBuilder(entries)
@@ -139,8 +139,10 @@ public final class ReaderActions {
 
     public static final class Import extends DumbAwareAction {
         @Override public void actionPerformed(AnActionEvent e) {
-            var descriptor = FileChooserDescriptorFactory.createSingleFileDescriptor("txt");
-            descriptor.setTitle("导入本地 TXT 小说");
+            var descriptor = new FileChooserDescriptor(true, false, false, false, false, false)
+                    .withFileFilter(file -> "txt".equalsIgnoreCase(file.getExtension())
+                            || "epub".equalsIgnoreCase(file.getExtension()));
+            descriptor.setTitle("导入本地 TXT / EPUB 小说");
             FileChooser.chooseFile(descriptor, e.getProject(), null, file ->
                     NovelReader.getInstance().importFile(Path.of(file.getPath()), e.getProject()));
         }
