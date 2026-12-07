@@ -16,7 +16,7 @@ final class NovelShelf {
 
     static NovelBook read(Path directory, String id) throws IOException {
         if (!validId(id)) throw new IllegalArgumentException("书籍编号无效。");
-        NovelBook book = NovelBook.read(directory.resolve(id + ".txt"));
+        NovelBook book = NovelBook.read(directory.resolve(id + ".txt"), "UTF-8");
         if (!book.id().equals(id)) throw new IOException("小说缓存已变化，请重新导入书籍。");
         return book.restoreChapters(directory);
     }

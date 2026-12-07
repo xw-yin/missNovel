@@ -1,4 +1,4 @@
-# Novel Inlay 0.9.0
+# Novel Inlay 0.9.1
 
 An IntelliJ Platform plugin for reading TXT and EPUB novels beside the caret without modifying source code. Includes a local bookshelf, chapter navigation, manual or timed paging, and persistent reading progress.
 
@@ -7,7 +7,7 @@ An IntelliJ Platform plugin for reading TXT and EPUB novels beside the caret wit
 ## 安装和使用
 
 1. Android Studio / IntelliJ IDEA → **Settings / Preferences → Plugins → 齿轮 → Install Plugin from Disk…**。
-2. 选择 `dist/novel-inlay-0.9.0.zip`，按 IDE 提示重启。
+2. 选择 `dist/novel-inlay-0.9.1.zip`，按 IDE 提示重启。
 3. 打开项目和代码文件，在 **Tools → Novel Inlay → 导入 TXT / EPUB 小说…** 选择 TXT 或 EPUB 小说。可先用附带的 `sample.txt`；构建测试还会生成原创 EPUB 示例 `build/sample.epub`。
 4. 点击代码，小说就会出现在主光标上方；默认每 8 秒自动前进一页。
 5. **Tools → Novel Inlay → 设置翻段间隔…** 可输入 **1–3600 秒**的整数。修改后重新计时，不会把手动模式切回自动。
@@ -19,7 +19,7 @@ An IntelliJ Platform plugin for reading TXT and EPUB novels beside the caret wit
 
 手动模式保留当前文字，便于慢读；一次点击前进一页（当前设置的正文行数），不向代码插入换行。读到最后一段自动停止，不从头循环。没有增加字体设置。
 
-从 0.1.0–0.8.3 升级时，在 **Install Plugin from Disk…** 中直接选择 0.9.0 安装包并重启 IDE；插件 ID 与数据位置不变，原有小说及进度保留。原来的“暂停”状态对应手动模式；已有间隔设置保留，未设置时默认 8 秒。模式与间隔会保存，重新导入小说也保持当前选择。
+从 0.1.0–0.9.0 升级时，在 **Install Plugin from Disk…** 中直接选择 0.9.1 安装包并重启 IDE；插件 ID 与数据位置不变，原有小说及进度保留。原来的“暂停”状态对应手动模式；已有间隔设置保留，未设置时默认 8 秒。模式与间隔会保存，重新导入小说也保持当前选择。
 
 ## 我的书架
 
@@ -76,7 +76,11 @@ An IntelliJ Platform plugin for reading TXT and EPUB novels beside the caret wit
 - 保存当前段落和段内字符位置，重启后从这一页开头继续。调整行数或窗口宽度不会重置位置。进度使用 IDE 的本地设置持久化机制，在 IDE 保存设置及正常退出时落盘；强制结束进程可能回退到最近一次保存。
 - 导入会保存一份本地缓存，原 TXT 移动或删除后仍可续读；仅主动搜索或下载时联网，本地导入与阅读无需联网。小说与进度不写进项目目录。
 
-支持 UTF-8（含 BOM）、带 BOM 的 UTF-16 LE/BE，以及 UTF-8 解码失败后的 GB18030 / GBK 回退。原文件与转换后的 UTF-8 均限 20 MiB。无 BOM 编码识别存在歧义，遇到乱码请另存为 UTF-8 再导入。
+TXT 导入时会打开编码预览窗口：后台验证完整文件，显示前 4000 个字符；确认文字正常后点“导入”。可选择自动识别、UTF-8、GB18030、GBK、Big5、Big5-HKSCS、UTF-16LE/BE、UTF-32LE/BE 或 Windows-1252。切换编码会重新预览，错误编码或损坏字符不会被静默替换。
+
+自动识别优先使用 BOM，其次根据字节特征判断部分无 BOM 的 UTF-16/32，再尝试 UTF-8、GB18030 和 Big5-HKSCS。Big5 与 GBK、无 BOM 的纯中文 UTF-16 可能有歧义；繁体乱码时请手选 Big5/Big5-HKSCS，简体可试 GB18030，无 BOM Unicode 可手选对应字节序。无法保证所有 TXT 都能自动判断准确。带 BOM 的文件必须选择自动识别或匹配的编码。
+
+兼容分页符 FF、垂直制表 VT、NEL 换行以及文件末尾的 DOS EOF 标记；其他非文本控制字符仍会报错。原文件和转换后的 UTF-8 正文均限 20 MiB，超限时需拆分。导入不修改原文件；缓存统一保存为 UTF-8，重启无需再次选择编码。同一正文以不同编码导入时可复用阅读进度；如果旧版已经将乱码缓存为另一本书，正确解码后的内容会有不同的编号。
 
 在当前 macOS Android Studio 2024.3.2 中，本地数据位于 IDE 配置目录：
 
@@ -91,13 +95,13 @@ An IntelliJ Platform plugin for reading TXT and EPUB novels beside the caret wit
 
 最低要求 **IntelliJ IDEA 2024.3 / IntelliJ Platform 243**，上限为 **2026.3.x / 263.***。Android Studio 按 About 中的底层平台 Build 判断，不直接按产品年份判断。交付包使用本机 DevEco Studio 的 IntelliJ Platform 243 SDK 和 JBR 25 构建，保持 Java 21 字节码（`--release 21`），基线不随上限一起提高。
 
-0.9.0 新增 EPUB 导入并保留 0.8.3 的兼容范围。高版本可能删除或修改平台 API，因此每次扩大上限都应运行官方 Plugin Verifier，不能仅凭版本号承诺兼容。
+0.9.1 改善 TXT 编码导入，保留 EPUB 功能和 243–263 的兼容范围。高版本可能删除或修改平台 API，因此每次扩大上限都应运行官方 Plugin Verifier，不能仅凭版本号承诺兼容。
 
-0.9.0 验证结果：
+0.9.1 验证结果：
 
-- Android Studio（AI-263.7307.200.2631.16922150）：Plugin Verifier 1.411 离线检查结果为 `Compatible`；隔离 IDE 的 TXT / EPUB 导入、书架切换、真实编辑器 Inlay、翻页、章节跳转、显示设置、源文件完整性和两个进程间的进度恢复测试通过。
+- Android Studio（AI-263.7307.200.2631.16922150）：Plugin Verifier 1.411 离线检查结果为 `Compatible`；隔离 IDE 的 TXT / EPUB 导入、Big5 编码预览与快速切换、错误编码阻止导入、书架切换、真实编辑器 Inlay、翻页、章节跳转、显示设置、源文件完整性和两个进程间的进度恢复测试通过。
 - IntelliJ IDEA 2026.2.5（IU-262.12573.28）：同一交付包的 Plugin Verifier 1.411 离线检查结果为 `Compatible`。
-- 文本、分页、计时、书架、本地 HTTP 搜索 / 下载和 EPUB 2/3 解析测试通过；EPUB 测试覆盖阅读顺序、书名、目录锚点、章节缓存、无目录回退、字符实体、损坏 / 超限 / 加密输入、路径与 XML 处理及取消；交付包不含测试入口。此次未运行前台 GUI 自动化或线上小说网站测试。
+- TXT 编码（BOM、无 BOM、手选 Big5/HKSCS、UTF-16/32、Windows-1252）、异常字符、编码无关的内容编号、文本、分页、计时、书架、本地 HTTP 搜索 / 下载和 EPUB 2/3 解析测试通过；EPUB 测试覆盖阅读顺序、书名、目录锚点、章节缓存、无目录回退、字符实体、损坏 / 超限 / 加密输入、路径与 XML 处理及取消；交付包不含测试入口。此次未运行前台 GUI 自动化或线上小说网站测试。
 - 使用 DevEco Studio 243 SDK 编译通过；Verifier 将其 `DS` 产品代码识别为 DataSpell，无法识别其核心插件，因此本次没有完成 243 的 Verifier 复验。以下旧版验证记录不代表本次交付包在这些 IDE 上重新完成验收。
 
 此前版本的验证记录：
@@ -118,6 +122,8 @@ bash build.sh
 python3 smoke-test.py
 # EPUB 导入、书架切换、章节与重启恢复（使用独立沙箱）
 python3 smoke-test.py --epub
+# 编码预览、Big5 导入与重启恢复
+python3 smoke-test.py --big5
 # 可选：打开独立测试窗口，约半分钟检查真实计时、焦点与绘制。
 python3 smoke-test.py --gui
 ```

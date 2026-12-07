@@ -143,8 +143,15 @@ public final class ReaderActions {
                     .withFileFilter(file -> "txt".equalsIgnoreCase(file.getExtension())
                             || "epub".equalsIgnoreCase(file.getExtension()));
             descriptor.setTitle("导入本地 TXT / EPUB 小说");
-            FileChooser.chooseFile(descriptor, e.getProject(), null, file ->
-                    NovelReader.getInstance().importFile(Path.of(file.getPath()), e.getProject()));
+            FileChooser.chooseFile(descriptor, e.getProject(), null, file -> {
+                Path path = Path.of(file.getPath());
+                if ("epub".equalsIgnoreCase(file.getExtension())) {
+                    NovelReader.getInstance().importFile(path, e.getProject());
+                } else {
+                    var dialog = new TxtImportDialog(e.getProject(), path);
+                    if (dialog.showAndGet()) NovelReader.getInstance().importFile(path, e.getProject(), dialog.selectedEncoding());
+                }
+            });
         }
     }
 

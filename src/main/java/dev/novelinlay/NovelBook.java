@@ -1,7 +1,6 @@
 package dev.novelinlay;
 
 import java.io.*;
-import java.nio.ByteBuffer;
 import java.nio.charset.*;
 import java.nio.file.*;
 import java.security.*;
@@ -20,37 +19,29 @@ public record NovelBook(String id, String text, List<String> pages, List<Chapter
     }
 
     public static NovelBook read(Path path) throws IOException {
+        return read(path, TextEncoding.AUTO);
+    }
+
+    static NovelBook read(Path path, String encoding) throws IOException {
+        return fromText(TextEncoding.decode(readBytes(path, () -> {}), encoding).text());
+    }
+
+    static byte[] readBytes(Path path, Runnable checkCanceled) throws IOException {
         if (!Files.isRegularFile(path)) throw new IOException("请选择本地 TXT 文件。");
-        byte[] bytes;
-        try (var input = Files.newInputStream(path)) {
-            bytes = input.readNBytes(MAX_BYTES + 1);
+        if (Files.size(path) > MAX_BYTES) throw new IOException("TXT 原文件超过 20 MiB，请先拆分文件。");
+        try (var input = Files.newInputStream(path); var output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            for (int count; (count = input.read(buffer)) != -1;) {
+                checkCanceled.run();
+                if (output.size() + count > MAX_BYTES) throw new IOException("TXT 原文件超过 20 MiB，请先拆分文件。");
+                output.write(buffer, 0, count);
+            }
+            return output.toByteArray();
         }
-        if (bytes.length > MAX_BYTES) throw new IOException("首版支持最大 20 MiB 的 TXT 文件。");
-        return fromText(decode(bytes));
     }
 
     static String decode(byte[] bytes) throws IOException {
-        Charset charset = StandardCharsets.UTF_8;
-        int skip = 0;
-        if (bytes.length >= 3 && bytes[0] == (byte) 0xef && bytes[1] == (byte) 0xbb && bytes[2] == (byte) 0xbf) {
-            skip = 3;
-        } else if (bytes.length >= 2 && bytes[0] == (byte) 0xff && bytes[1] == (byte) 0xfe) {
-            charset = StandardCharsets.UTF_16LE;
-            skip = 2;
-        } else if (bytes.length >= 2 && bytes[0] == (byte) 0xfe && bytes[1] == (byte) 0xff) {
-            charset = StandardCharsets.UTF_16BE;
-            skip = 2;
-        }
-        try {
-            return charset.newDecoder().decode(ByteBuffer.wrap(bytes, skip, bytes.length - skip)).toString();
-        } catch (CharacterCodingException e) {
-            if (skip != 0) throw new IOException("TXT 编码损坏，请另存为 UTF-8 后重试。", e);
-            try {
-                return Charset.forName("GB18030").newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
-            } catch (CharacterCodingException invalid) {
-                throw new IOException("无法识别编码，请将 TXT 另存为 UTF-8。", invalid);
-            }
-        }
+        return TextEncoding.decode(bytes, TextEncoding.AUTO).text();
     }
 
     static NovelBook fromText(String source) throws IOException {

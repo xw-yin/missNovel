@@ -79,9 +79,13 @@ public final class NovelReader implements PersistentStateComponent<NovelReader.R
     }
 
     public void importFile(Path path, Project project) {
+        importFile(path, project, TextEncoding.AUTO);
+    }
+
+    public void importFile(Path path, Project project, String encoding) {
         if (disposed || loading) return;
         if (!started) startTimer();
-        load(path, path.getFileName().toString(), project, null, null, true);
+        load(path, path.getFileName().toString(), project, null, null, true, encoding);
     }
 
     public void importUrl(String url, Project project) {
@@ -105,6 +109,10 @@ public final class NovelReader implements PersistentStateComponent<NovelReader.R
     }
 
     private void load(Path path, String title, Project project, String cachedId, String remoteUrl, boolean reveal) {
+        load(path, title, project, cachedId, remoteUrl, reveal, TextEncoding.AUTO);
+    }
+
+    private void load(Path path, String title, Project project, String cachedId, String remoteUrl, boolean reveal, String encoding) {
         boolean importing = cachedId == null;
         loading = true;
         resetClock();
@@ -119,7 +127,8 @@ public final class NovelReader implements PersistentStateComponent<NovelReader.R
                             var epub = EpubBook.read(path, indicator::checkCanceled);
                             loaded = epub.book();
                             loadedTitle = epub.title();
-                        } else loaded = NovelBook.read(path);
+                        } else loaded = NovelBook.fromText(TextEncoding.decode(
+                                NovelBook.readBytes(path, indicator::checkCanceled), encoding).text());
                     }
                     else {
                         var download = QishuxiaSource.download(remoteUrl, indicator::checkCanceled);

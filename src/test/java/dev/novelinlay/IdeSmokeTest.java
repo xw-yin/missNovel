@@ -19,9 +19,11 @@ public final class IdeSmokeTest implements ApplicationStarter {
             boolean restore = args.contains("restore");
             Application app = ApplicationManager.getApplication();
             NovelReader reader = NovelReader.getInstance();
+            if (!restore && Boolean.getBoolean("novel.test.big5")) encodingPreviewTest(app);
             app.invokeAndWait(() -> {
                 if (restore) reader.start(null);
-                else reader.importFile(Path.of(System.getProperty("novel.test.source")), null);
+                else reader.importFile(Path.of(System.getProperty("novel.test.source")), null,
+                        Boolean.getBoolean("novel.test.big5") ? "Big5" : TextEncoding.AUTO);
             });
             long deadline = System.nanoTime() + 30_000_000_000L;
             boolean[] loaded = {false};
@@ -30,6 +32,9 @@ public final class IdeSmokeTest implements ApplicationStarter {
                 app.invokeAndWait(() -> loaded[0] = reader.hasBook());
             }
             require(loaded[0], "book background import / startup restore");
+            if (Boolean.getBoolean("novel.test.big5")) {
+                require(reader.currentBook().text().contains("繁體中文與遠方的燈光"), "Big5 import / restart preserves original characters");
+            }
             if (Boolean.getBoolean("novel.test.epub")) {
                 require(reader.getState().title.equals("星河旅行"), "EPUB metadata title survives import / restart");
                 require(reader.currentBook().chapters().stream().map(NovelBook.Chapter::title).toList()
@@ -188,6 +193,42 @@ public final class IdeSmokeTest implements ApplicationStarter {
         } catch (Throwable error) {
             error.printStackTrace();
             System.exit(1);
+        }
+    }
+
+    private static void encodingPreviewTest(Application app) throws Exception {
+        AtomicReference<TxtImportDialog> dialog = new AtomicReference<>();
+        app.invokeAndWait(() -> {
+            var d = new TxtImportDialog(null, Path.of(System.getProperty("novel.test.source")));
+            dialog.set(d);
+            d.encoding.setSelectedItem("UTF-16BE");
+            d.encoding.setSelectedItem("Big5");
+        });
+        try {
+            long deadline = System.nanoTime() + 30_000_000_000L;
+            boolean[] ready = {false};
+            while (!ready[0] && System.nanoTime() < deadline) {
+                Thread.sleep(100);
+                app.invokeAndWait(() -> ready[0] = "Big5".equals(dialog.get().selectedEncoding()));
+            }
+            require(ready[0], "encoding preview finishes after rapid encoding changes");
+            app.invokeAndWait(() -> {
+                var d = dialog.get();
+                require(d.preview.getText().contains("繁體中文與遠方的燈光") && d.doValidate() == null,
+                        "Big5 preview and import validation");
+                d.encoding.setSelectedItem("UTF-8");
+                require(d.selectedEncoding() == null && d.doValidate() != null,
+                        "changing encoding immediately invalidates previous preview");
+            });
+            boolean[] failed = {false};
+            deadline = System.nanoTime() + 30_000_000_000L;
+            while (!failed[0] && System.nanoTime() < deadline) {
+                Thread.sleep(100);
+                app.invokeAndWait(() -> failed[0] = dialog.get().status.getText().equals("无法使用当前编码导入"));
+            }
+            require(failed[0], "wrong encoding shows failure instead of enabling import");
+        } finally {
+            app.invokeAndWait(() -> dialog.get().close(com.intellij.openapi.ui.DialogWrapper.CANCEL_EXIT_CODE));
         }
     }
 
