@@ -120,6 +120,21 @@ public final class IdeSmokeTest implements ApplicationStarter {
                     var inlays = editor.getInlayModel().getBlockElementsInRange(0, document.getTextLength());
                     require(inlays.size() == 1 && inlays.getFirst().getOffset() == 15, "real block inlay at caret");
                     require(inlays.getFirst().getHeightInPixels() > 0, "renderer size");
+                    var customScheme = new com.intellij.openapi.editor.colors.impl.EditorColorsSchemeImpl(null);
+                    var darkGreen = new java.awt.Color(0x2E, 0x8B, 0x57);
+                    var langKey = com.intellij.openapi.editor.colors.TextAttributesKey.createTextAttributesKey(
+                            "NOVEL_TEST_LANG_COMMENT", DefaultLanguageHighlighterColors.LINE_COMMENT);
+                    customScheme.setAttributes(DefaultLanguageHighlighterColors.LINE_COMMENT,
+                            new com.intellij.openapi.editor.markup.TextAttributes(new java.awt.Color(0x80, 0x80, 0x80), null, null, null, java.awt.Font.ITALIC));
+                    customScheme.setAttributes(langKey,
+                            new com.intellij.openapi.editor.markup.TextAttributes(darkGreen, null, null, null, java.awt.Font.PLAIN));
+                    var mergedColor = NovelRenderer.mergeAttributes(customScheme,
+                            new com.intellij.openapi.editor.colors.TextAttributesKey[]{
+                                    DefaultLanguageHighlighterColors.LINE_COMMENT, langKey});
+                    require(mergedColor != null && darkGreen.equals(mergedColor.getForegroundColor()),
+                            "language-specific comment color overrides default line comment");
+                    require(NovelRenderer.commentAttributes(editor) != null && ((NovelRenderer) inlays.getFirst().getRenderer()).color() != null,
+                            "commentAttributes resolves editor comment color");
                     editor.getCaretModel().moveToOffset(0);
                     render.invoke(reader, editor);
                     inlays = editor.getInlayModel().getBlockElementsInRange(0, document.getTextLength());

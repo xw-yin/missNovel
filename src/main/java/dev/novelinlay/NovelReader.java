@@ -362,7 +362,7 @@ public final class NovelReader implements PersistentStateComponent<NovelReader.R
         if (!state.enabled || !hasBook()) { clearInlay(); return; }
         int offset = editor.getCaretModel().getOffset();
         var visible = editor.getScrollingModel().getVisibleArea();
-        var attributes = editor.getColorsScheme().getAttributes(DefaultLanguageHighlighterColors.LINE_COMMENT);
+        var attributes = NovelRenderer.commentAttributes(editor);
         String key = offset + ":" + page() + ":" + state.playing + ":" + visible.width + ":" + visible.x
                 + ":" + position().offset() + ":" + state.displayLines
                 + ":" + editor.getColorsScheme().getEditorFontSize2D() + ":" + attributes;
@@ -372,7 +372,7 @@ public final class NovelReader implements PersistentStateComponent<NovelReader.R
         String status = (page() + 1) + "/" + book.pages().size() + " · "
                 + (state.playing ? "自动 · " + state.intervalSeconds + "秒" : manualHint);
         inlay = editor.getInlayModel().addBlockElement(offset, false, true, 0,
-                new NovelRenderer(editor, book, position(), state.displayLines, status));
+                new NovelRenderer(editor, book, position(), state.displayLines, status, attributes));
         renderKey = key;
     }
 
