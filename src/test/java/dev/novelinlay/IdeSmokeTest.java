@@ -53,6 +53,7 @@ public final class IdeSmokeTest implements ApplicationStarter {
                 Editor editor = null;
                 try {
                     require(ActionManager.getInstance().getAction("NovelInlay.Import") != null, "registered menu actions");
+                    require(ActionManager.getInstance().getAction("NovelInlay.ZlibLogin") != null, "zlib login action registered");
                     require(ActionManager.getInstance().getAction("NovelInlay.Search") != null, "search and download action registered");
                     require(ActionManager.getInstance().getAction("NovelInlay.Bookshelf") != null, "bookshelf menu registered");
                     var shelfState = reader.getState();
@@ -60,15 +61,24 @@ public final class IdeSmokeTest implements ApplicationStarter {
                             "book titles survive multi-book switching and restart");
                     require(NovelShelf.list(NovelReader.cacheDirectory(), shelfState.titles, shelfState.positions,
                             shelfState.bookId, () -> {}).size() == 2, "two cached books discoverable in IDE");
+                    var bookshelfDialog = new BookshelfDialog(null,
+                            NovelShelf.list(NovelReader.cacheDirectory(), shelfState.titles, shelfState.positions, shelfState.bookId, () -> {}));
+                    try {
+                        require(bookshelfDialog.selectedEntry() != null && bookshelfDialog.selectedEntry().id().equals(shelfState.bookId),
+                                "bookshelf dialog pre-selects current book");
+                        bookshelfDialog.filterField.setText("shelf-second");
+                        require(bookshelfDialog.list.getModel().getSize() == 1, "bookshelf dialog filters entries");
+                        bookshelfDialog.filterField.setText("non-existent-book");
+                        require(bookshelfDialog.list.getModel().getSize() == 0 && !bookshelfDialog.isOKActionEnabled(),
+                                "bookshelf dialog disables open when empty");
+                    } finally { bookshelfDialog.close(com.intellij.openapi.ui.DialogWrapper.CANCEL_EXIT_CODE); }
                     var searchDialog = new ReaderActions.SearchDialog(null);
                     try {
-                        require(searchDialog.doValidate() != null, "search dialog rejects both fields empty");
-                        searchDialog.author.setText("耳根");
-                        require(searchDialog.doValidate() == null, "search dialog accepts author alone");
-                        searchDialog.title.setText("我欲封天");
-                        require(searchDialog.doValidate() == null, "search dialog accepts title plus author");
-                        searchDialog.author.setText("🌌");
-                        require(searchDialog.doValidate() != null, "search dialog rejects unsupported author encoding");
+                        require(searchDialog.doValidate() != null, "search dialog rejects empty query");
+                        searchDialog.query.setText("三体 刘慈欣");
+                        require(searchDialog.doValidate() == null, "search dialog accepts valid query");
+                        searchDialog.format.setSelectedItem("EPUB");
+                        require(searchDialog.selectedExtensions().equals(List.of("epub")), "search dialog selects format filter");
                     } finally { searchDialog.close(com.intellij.openapi.ui.DialogWrapper.CANCEL_EXIT_CODE); }
                     require(ActionManager.getInstance().getAction("NovelInlay.Interval") != null, "interval menu registered");
                     require(ActionManager.getInstance().getAction("NovelInlay.Chapters") != null, "chapter menu registered");
@@ -81,7 +91,8 @@ public final class IdeSmokeTest implements ApplicationStarter {
                     reader.setDisplayLines(1);
                     if (restore) require(reader.getIntervalSeconds() == 2 && !reader.isPlaying(), "restart restores custom interval and manual mode");
                     var legacy = XmlSerializer.deserialize(new org.jdom.Element("ReaderState"), NovelReader.ReaderState.class);
-                    require(legacy.intervalSeconds == 8 && legacy.enabled && legacy.displayLines == 1 && legacy.offsets.isEmpty(), "old settings remain compatible");
+                    require(legacy.intervalSeconds == 8 && legacy.enabled && legacy.displayLines == 1 && legacy.offsets.isEmpty()
+                            && ZlibSource.DEFAULT_DOMAIN.equals(legacy.zlibDomain) && legacy.zlibAccount.isEmpty(), "old settings remain compatible");
                     require(ActionManager.getInstance().getAction("NovelInlay.Visibility") != null
                             && ActionManager.getInstance().getAction("NovelInlay.DisplayLines") != null, "display actions registered");
                     try { reader.setDisplayLines(0); throw new AssertionError("accepted zero lines"); }
@@ -122,9 +133,18 @@ public final class IdeSmokeTest implements ApplicationStarter {
                     var outside = press(editor, null, java.awt.event.MouseEvent.BUTTON1, 1);
                     reader.mousePressed(outside);
                     require(reader.page() == 0 && !outside.isConsumed(), "code clicks pass through");
-                    var right = press(editor, block, java.awt.event.MouseEvent.BUTTON3, 1);
+                    var right = press(editor, block, java.awt.event.MouseEvent.BUTTON3, 1, 10);
+                    require(((NovelRenderer) block.getRenderer()).getContextMenuGroupId(block) == null, "inlay disables context menu");
                     reader.mousePressed(right);
-                    require(reader.page() == 0 && !right.isConsumed(), "right click keeps context menu");
+                    require(right.isConsumed() && !reader.isEnabled()
+                            && editor.getInlayModel().getBlockElementsInRange(0, document.getTextLength()).isEmpty(),
+                            "right click closes novel display without context menu");
+                    var rightRelease = release(editor, block, java.awt.event.MouseEvent.BUTTON3);
+                    reader.mouseReleased(rightRelease);
+                    require(rightRelease.isConsumed(), "right release suppressed to avoid fallback menu");
+                    reader.setEnabled(true);
+                    render.invoke(reader, editor);
+                    block = editor.getInlayModel().getBlockElementsInRange(0, document.getTextLength()).getFirst();
                     var firstNext = ((NovelRenderer) block.getRenderer()).window().next();
                     var left = press(editor, block, java.awt.event.MouseEvent.BUTTON1, 1);
                     reader.mousePressed(left);
@@ -150,6 +170,26 @@ public final class IdeSmokeTest implements ApplicationStarter {
                     block = editor.getInlayModel().getBlockElementsInRange(0, document.getTextLength()).getFirst();
                     var fiveLines = (NovelRenderer) block.getRenderer();
                     require(fiveLines.window().lines().size() == 5, "renderer displays five body lines");
+                    var fiveBounds = block.getBounds();
+                    require(fiveBounds != null, "five-line inlay bounds available");
+                    int lh = fiveLines.lineHeight();
+                    var midClick = press(editor, block, java.awt.event.MouseEvent.BUTTON1, 1, fiveBounds.y + 2 + lh * 2 + lh / 2);
+                    reader.mousePressed(midClick);
+                    require(midClick.isConsumed() && reader.position().equals(beforeResize), "middle line click consumes without paging");
+                    var firstClick = press(editor, block, java.awt.event.MouseEvent.BUTTON1, 1, fiveBounds.y + 4);
+                    reader.mousePressed(firstClick);
+                    require(firstClick.isConsumed() && reader.position().equals(fiveLines.window().previous()),
+                            "first line click pages backward");
+                    block = editor.getInlayModel().getBlockElementsInRange(0, document.getTextLength()).getFirst();
+                    var prevRenderer = (NovelRenderer) block.getRenderer();
+                    var prevBounds = block.getBounds();
+                    int prevBodyLines = prevRenderer.window().lines().size();
+                    var lastClick = press(editor, block, java.awt.event.MouseEvent.BUTTON1, 1,
+                            prevBounds.y + 2 + prevRenderer.lineHeight() * (prevBodyLines - 1) + prevRenderer.lineHeight() / 2);
+                    reader.mousePressed(lastClick);
+                    require(lastClick.isConsumed() && reader.position().equals(beforeResize),
+                            "last line click pages forward back to position");
+                    block = editor.getInlayModel().getBlockElementsInRange(0, document.getTextLength()).getFirst();
                     int fiveHeight = block.getHeightInPixels();
                     reader.setDisplayLines(1);
                     block = editor.getInlayModel().getBlockElementsInRange(0, document.getTextLength()).getFirst();
@@ -171,12 +211,23 @@ public final class IdeSmokeTest implements ApplicationStarter {
                     reader.setEnabled(false);
                     Files.writeString(PathManager.getConfigDir().resolve("expected-position.txt"), reader.position().toString());
                     var state = reader.getState();
+                    state.zlibDomain = "https://z-library.ec";
+                    state.zlibAccount = "reader@example.com";
                     var restored = XmlSerializer.deserialize(XmlSerializer.serialize(state), NovelReader.ReaderState.class);
                     require(restored.positions.equals(state.positions) && restored.bookId.equals(state.bookId) && restored.titles.equals(state.titles), "progress XML roundtrip");
                     require(restored.intervalSeconds == 2 && !restored.playing && !restored.enabled && restored.displayLines == 5
-                            && restored.offsets.equals(state.offsets), "display, offsets, mode and interval XML roundtrip");
+                            && restored.offsets.equals(state.offsets)
+                            && "https://z-library.ec".equals(restored.zlibDomain)
+                            && "reader@example.com".equals(restored.zlibAccount), "display, offsets, mode, zlib domain and interval XML roundtrip");
                     render.invoke(reader, editor);
                     require(document.getText().equals(original) && document.getModificationStamp() == stamp, "no source text or modification-stamp changes");
+                    if (restore) {
+                        String activeId = reader.getState().bookId;
+                        reader.deleteBook(activeId);
+                        require(!reader.hasBook() && !reader.getState().titles.containsKey(activeId)
+                                && editor.getInlayModel().getBlockElementsInRange(0, document.getTextLength()).isEmpty(),
+                                "deleteBook clears active book, metadata, and editor inlay");
+                    }
                     reader.dispose();
                     require(editor.getInlayModel().getBlockElementsInRange(0, document.getTextLength()).isEmpty(), "dispose removes inlay");
                 } catch (Throwable e) { failure.set(e); }
@@ -347,8 +398,19 @@ public final class IdeSmokeTest implements ApplicationStarter {
         });
     }
     private static com.intellij.openapi.editor.event.EditorMouseEvent press(Editor editor, Inlay<?> inlay, int button, int count) {
+        return press(editor, inlay, button, count, 10);
+    }
+    private static com.intellij.openapi.editor.event.EditorMouseEvent press(Editor editor, Inlay<?> inlay, int button, int count, int y) {
         var mouse = new java.awt.event.MouseEvent(editor.getContentComponent(), java.awt.event.MouseEvent.MOUSE_PRESSED,
-                System.currentTimeMillis(), 0, 10, 10, count, button == 3, button);
+                System.currentTimeMillis(), 0, 10, y, count, button == 3, button);
+        return new com.intellij.openapi.editor.event.EditorMouseEvent(editor, mouse,
+                com.intellij.openapi.editor.event.EditorMouseEventArea.EDITING_AREA,
+                editor.getCaretModel().getOffset(), editor.getCaretModel().getLogicalPosition(),
+                editor.getCaretModel().getVisualPosition(), false, null, inlay, null);
+    }
+    private static com.intellij.openapi.editor.event.EditorMouseEvent release(Editor editor, Inlay<?> inlay, int button) {
+        var mouse = new java.awt.event.MouseEvent(editor.getContentComponent(), java.awt.event.MouseEvent.MOUSE_RELEASED,
+                System.currentTimeMillis(), 0, 10, 10, 1, button == 3, button);
         return new com.intellij.openapi.editor.event.EditorMouseEvent(editor, mouse,
                 com.intellij.openapi.editor.event.EditorMouseEventArea.EDITING_AREA,
                 editor.getCaretModel().getOffset(), editor.getCaretModel().getLogicalPosition(),

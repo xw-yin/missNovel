@@ -123,6 +123,42 @@ public final class EpubBookTest {
             write(path, fixture(true));
             try { EpubBook.read(path, () -> { throw new CancellationException(); }); throw new AssertionError("ignored cancellation"); }
             catch (CancellationException expected) { }
+
+            // Real-world EPUB compatibility cases:
+            // 1. HTML5 doctype + extended named entities (&emsp;, &middot;, &reg;, &trade;, &times;)
+            var html5 = fixture(true);
+            html5.put("OPS/Text/first chapter.xhtml", "<!DOCTYPE html>" + XHTML.formatted("<h1 id=\"start\">章节&middot;一</h1><p>正文&emsp;测试&reg;&trade;2&times;3</p>"));
+            var html5Book = read(path, html5).book();
+            check(html5Book.text().contains("正文 测试®™2×3"), "HTML5 doctype with extended named entities");
+
+            // 2. text/html + charset media-type + skippable image spine item
+            var mixedMedia = fixture(true);
+            mixedMedia.put("OPS/cover.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+            mixedMedia.put("OPS/book.opf", mixedMedia.get("OPS/book.opf")
+                    .replace("href=\"Text/first%20chapter.xhtml\" media-type=\"application/xhtml+xml\"",
+                            "href=\"Text/first%20chapter.xhtml\" media-type=\"text/html; charset=utf-8\"")
+                    .replace("<manifest>", "<manifest><item id=\"cover\" href=\"cover.svg\" media-type=\"image/svg+xml\"/>")
+                    .replace("<itemref idref=\"first\"/>", "<itemref idref=\"cover\"/><itemref idref=\"first\"/>"));
+            check(read(path, mixedMedia).book().text().contains("抵达"), "supports text/html with charset and skips image spine items");
+
+            // 3. Lenient offline HTML fallback (unclosed <br>, <img>, unescaped &)
+            var lenient = fixture(true);
+            lenient.put("OPS/Text/second.xhtml", "<html><body><h2>第二回</h2><p>第一行<br>第二行 <img src=\"a.png\"> A & B</p></body></html>");
+            var lenientBook = read(path, lenient).book();
+            check(lenientBook.text().contains("第一行") && lenientBook.text().contains("第二行 A & B"),
+                    "lenient HTML fallback handles unclosed tags and unescaped ampersands");
+
+            // 4. Non-ASCII / bracketed filenames in ZIP with percent-encoded OPF href
+            var unicodePath = fixture(true);
+            String rawChapter = unicodePath.remove("OPS/Text/first chapter.xhtml");
+            unicodePath.put("OPS/Text/第1章 [试读].xhtml", rawChapter);
+            unicodePath.put("OPS/book.opf", unicodePath.get("OPS/book.opf")
+                    .replace("Text/first%20chapter.xhtml", "Text/%E7%AC%AC1%E7%AB%A0%20%5B%E8%AF%95%E8%AF%BB%5D.xhtml"));
+            unicodePath.put("OPS/nav.xhtml", unicodePath.get("OPS/nav.xhtml")
+                    .replace("Text/first%20chapter.xhtml", "Text/第1章 [试读].xhtml"));
+            check(read(path, unicodePath).book().chapters().size() == 2,
+                    "resolves UTF-8 / bracketed / percent-encoded hrefs");
+
             Path sample = Path.of("build/sample.epub"); write(sample, fixture(true));
         } finally {
             try (var paths = Files.walk(temp)) { for (Path p : paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(p); }

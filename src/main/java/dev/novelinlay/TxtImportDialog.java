@@ -1,16 +1,22 @@
 package dev.novelinlay;
 
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.ui.ComboBox;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.ui.ValidationInfo;
+import com.intellij.ui.JBColor;
+import com.intellij.ui.components.JBScrollPane;
+import com.intellij.util.ui.JBUI;
+import com.intellij.util.ui.UIUtil;
 import javax.swing.*;
 import java.awt.BorderLayout;
+import java.awt.GridLayout;
 import java.nio.file.Path;
 import java.util.concurrent.*;
 
 /** Validate the complete file in the background; only show a bounded excerpt on the EDT. */
 final class TxtImportDialog extends DialogWrapper {
-    final JComboBox<String> encoding = new JComboBox<>(TextEncoding.CHOICES);
+    final ComboBox<String> encoding = new ComboBox<>(TextEncoding.CHOICES);
     final JTextArea preview = new JTextArea(14, 64);
     final JLabel status = new JLabel("正在读取…");
     private final Path path;
@@ -31,15 +37,22 @@ final class TxtImportDialog extends DialogWrapper {
         refresh();
     }
     @Override protected JComponent createCenterPanel() {
-        var panel = new JPanel(new BorderLayout(8, 8));
-        var top = new JPanel(new BorderLayout(8, 8));
+        var panel = new JPanel(new BorderLayout(0, JBUI.scale(8)));
+        panel.setBorder(JBUI.Borders.empty(4, 2));
+        var top = new JPanel(new BorderLayout(JBUI.scale(8), 0));
         var label = new JLabel("文件编码"); label.setLabelFor(encoding);
         top.add(label, BorderLayout.WEST); top.add(encoding, BorderLayout.CENTER);
         panel.add(top, BorderLayout.NORTH);
-        panel.add(new JScrollPane(preview), BorderLayout.CENTER);
-        var bottom = new JPanel(new java.awt.GridLayout(2, 1));
+        preview.setBorder(JBUI.Borders.empty(6, 8));
+        var scroll = new JBScrollPane(preview);
+        scroll.setBorder(JBUI.Borders.customLine(JBColor.border(), 1));
+        panel.add(scroll, BorderLayout.CENTER);
+        var bottom = new JPanel(new GridLayout(2, 1, 0, JBUI.scale(3)));
         bottom.add(status);
-        bottom.add(new JLabel("若预览乱码，请切换 GB18030（简体）、Big5（繁体）或 UTF-16；最多 20 MiB。"));
+        var hint = new JLabel("若预览乱码，请切换 GB18030（简体）、Big5（繁体）或 UTF-16；最多 20 MiB。");
+        hint.setForeground(UIUtil.getContextHelpForeground());
+        hint.setFont(UIUtil.getLabelFont(UIUtil.FontSize.SMALL));
+        bottom.add(hint);
         panel.add(bottom, BorderLayout.SOUTH);
         return panel;
     }

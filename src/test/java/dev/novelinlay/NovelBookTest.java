@@ -107,6 +107,16 @@ public final class NovelBookTest {
                 for (Path file : files.sorted(Comparator.reverseOrder()).toList()) Files.delete(file);
             }
         }
+        check(NovelRenderer.clickDeltaForRow(0, 1) == 1 && NovelRenderer.clickDeltaForRow(1, 1) == 1,
+                "single-line inlay always flips forward");
+        check(NovelRenderer.clickDeltaForRow(0, 2) == -1 && NovelRenderer.clickDeltaForRow(1, 2) == 1
+                && NovelRenderer.clickDeltaForRow(2, 2) == 1,
+                "two-line inlay flips backward on first line and forward on last/status line");
+        check(NovelRenderer.clickDeltaForRow(0, 5) == -1
+                && NovelRenderer.clickDeltaForRow(1, 5) == 0 && NovelRenderer.clickDeltaForRow(2, 5) == 0
+                && NovelRenderer.clickDeltaForRow(3, 5) == 0 && NovelRenderer.clickDeltaForRow(4, 5) == 1
+                && NovelRenderer.clickDeltaForRow(5, 5) == 1,
+                "multi-line inlay ignores middle lines and flips on first/last lines");
         System.out.println("PASS: timer eligibility/pause/resume/suspend, encoding, segmentation, Unicode, progress bounds, cache roundtrip, source integrity, invalid/oversize files");
     }
     static void check(boolean condition, String name) { if (!condition) throw new AssertionError(name); }

@@ -40,6 +40,22 @@ final class NovelRenderer implements EditorCustomElementRenderer {
     }
 
     ReadingWindow window() { return window; }
+    int lineHeight() { return lineHeight; }
+
+    static int clickDeltaForRow(int row, int bodyLineCount) {
+        if (bodyLineCount <= 1) return 1;
+        if (row <= 0) return -1;
+        if (row >= bodyLineCount - 1) return 1;
+        return 0;
+    }
+
+    int clickDelta(int mouseY, Rectangle bounds) {
+        int bodyCount = window.lines().size();
+        if (bodyCount <= 1 || bounds == null) return 1;
+        int relY = mouseY - bounds.y - 2;
+        int row = Math.max(0, Math.min(lines.size() - 1, relY / Math.max(1, lineHeight)));
+        return clickDeltaForRow(row, bodyCount);
+    }
 
     @Override public int calcWidthInPixels(Inlay inlay) { return width; }
     @Override public int calcHeightInPixels(Inlay inlay) { return lines.size() * lineHeight + 4; }
@@ -58,5 +74,5 @@ final class NovelRenderer implements EditorCustomElementRenderer {
         } finally { g.dispose(); }
     }
 
-    @Override public String getContextMenuGroupId(Inlay inlay) { return "NovelInlay.Menu"; }
+    @Override public String getContextMenuGroupId(Inlay inlay) { return null; }
 }

@@ -14,6 +14,12 @@ final class NovelShelf {
 
     static boolean validId(String id) { return id != null && id.matches("[0-9a-f]{64}"); }
 
+    static void delete(Path directory, String id) throws IOException {
+        if (!validId(id)) throw new IllegalArgumentException("书籍编号无效。");
+        Files.deleteIfExists(directory.resolve(id + ".txt"));
+        Files.deleteIfExists(directory.resolve(id + ".chapters"));
+    }
+
     static NovelBook read(Path directory, String id) throws IOException {
         if (!validId(id)) throw new IllegalArgumentException("书籍编号无效。");
         NovelBook book = NovelBook.read(directory.resolve(id + ".txt"), "UTF-8");

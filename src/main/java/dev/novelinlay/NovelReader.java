@@ -26,6 +26,8 @@ public final class NovelReader implements PersistentStateComponent<NovelReader.R
         public int intervalSeconds = 8;
         public boolean enabled = true;
         public int displayLines = 1;
+        public String zlibDomain = ZlibSource.DEFAULT_DOMAIN;
+        public String zlibAccount = "";
         public Map<String, Integer> positions = new HashMap<>();
         public Map<String, Integer> offsets = new HashMap<>();
         public Map<String, String> titles = new HashMap<>();
@@ -40,6 +42,7 @@ public final class NovelReader implements PersistentStateComponent<NovelReader.R
     private volatile boolean disposed;
     private final ReadingClock clock = new ReadingClock();
     private String renderKey = "";
+    private boolean suppressNextRightRelease;
 
     public static NovelReader getInstance() {
         return ApplicationManager.getApplication().getService(NovelReader.class);
@@ -53,6 +56,8 @@ public final class NovelReader implements PersistentStateComponent<NovelReader.R
         copy.intervalSeconds = state.intervalSeconds;
         copy.enabled = state.enabled;
         copy.displayLines = state.displayLines;
+        copy.zlibDomain = state.zlibDomain;
+        copy.zlibAccount = state.zlibAccount;
         copy.positions = new HashMap<>(state.positions);
         copy.offsets = new HashMap<>(state.offsets);
         copy.titles = new HashMap<>(state.titles);
@@ -62,6 +67,8 @@ public final class NovelReader implements PersistentStateComponent<NovelReader.R
     @Override public synchronized void loadState(ReaderState value) {
         if (!validInterval(value.intervalSeconds)) value.intervalSeconds = 8;
         if (!validDisplayLines(value.displayLines)) value.displayLines = 1;
+        if (value.zlibDomain == null || value.zlibDomain.isBlank()) value.zlibDomain = ZlibSource.DEFAULT_DOMAIN;
+        if (value.zlibAccount == null) value.zlibAccount = "";
         if (NovelShelf.validId(value.bookId) && !value.title.isBlank()) value.titles.putIfAbsent(value.bookId, value.title);
         state = value;
         resetClock();
@@ -74,7 +81,7 @@ public final class NovelReader implements PersistentStateComponent<NovelReader.R
         if (started || disposed) return;
         startTimer();
         if (state.bookId.matches("[0-9a-f]{64}")) {
-            load(cacheDirectory().resolve(state.bookId + ".txt"), state.title, project, state.bookId, null, false);
+            load(cacheDirectory().resolve(state.bookId + ".txt"), state.title, project, state.bookId, false);
         }
     }
 
@@ -85,21 +92,59 @@ public final class NovelReader implements PersistentStateComponent<NovelReader.R
     public void importFile(Path path, Project project, String encoding) {
         if (disposed || loading) return;
         if (!started) startTimer();
-        load(path, path.getFileName().toString(), project, null, null, true, encoding);
+        load(path, path.getFileName().toString(), project, null, null, null, true, encoding);
     }
 
-    public void importUrl(String url, Project project) {
-        QishuxiaSource.downloadUri(url);
+    public synchronized String getZlibDomain() {
+        return state.zlibDomain == null || state.zlibDomain.isBlank() ? ZlibSource.DEFAULT_DOMAIN : state.zlibDomain;
+    }
+
+    public synchronized String getZlibAccount() {
+        return state.zlibAccount == null ? "" : state.zlibAccount;
+    }
+
+    public synchronized void setZlibAccount(String domain, String account) {
+        state.zlibDomain = (domain == null || domain.isBlank()) ? ZlibSource.DEFAULT_DOMAIN : domain;
+        state.zlibAccount = account == null ? "" : account;
+    }
+
+    public void importZlibBook(ZlibSource.Session session, ZlibSource.SearchResult selected, Project project) {
+        if (session == null || !session.isAuthenticated() || selected == null) {
+            throw new IllegalArgumentException("请先登录 Z-Library 账号并选择书籍。");
+        }
         if (disposed || loading) return;
         if (!started) startTimer();
-        load(null, "", project, null, url, true);
+        load(null, selected.title(), project, null, session, selected, true, TextEncoding.AUTO);
     }
 
     public void openBook(NovelShelf.Entry entry, Project project) {
         if (!NovelShelf.validId(entry.id())) throw new IllegalArgumentException("书籍编号无效。");
         if (disposed || loading) return;
         if (!started) startTimer();
-        load(cacheDirectory().resolve(entry.id() + ".txt"), entry.title(), project, entry.id(), null, true);
+        load(cacheDirectory().resolve(entry.id() + ".txt"), entry.title(), project, entry.id(), true);
+    }
+
+    public void deleteBook(String id) throws IOException {
+        if (!NovelShelf.validId(id)) throw new IllegalArgumentException("书籍编号无效。");
+        NovelShelf.delete(cacheDirectory(), id);
+        boolean clearedActive;
+        synchronized (this) {
+            state.positions.remove(id);
+            state.offsets.remove(id);
+            state.titles.remove(id);
+            clearedActive = id.equals(state.bookId);
+            if (clearedActive) {
+                book = null;
+                state.bookId = "";
+                state.title = "";
+                resetClock();
+            }
+        }
+        if (clearedActive) {
+            var app = ApplicationManager.getApplication();
+            if (app == null || app.isDispatchThread()) clearInlay();
+            else app.invokeLater(this::clearInlay, ModalityState.any());
+        }
     }
 
     private void startTimer() {
@@ -108,30 +153,30 @@ public final class NovelReader implements PersistentStateComponent<NovelReader.R
         EditorFactory.getInstance().getEventMulticaster().addEditorMouseListener(this, this);
     }
 
-    private void load(Path path, String title, Project project, String cachedId, String remoteUrl, boolean reveal) {
-        load(path, title, project, cachedId, remoteUrl, reveal, TextEncoding.AUTO);
+    private void load(Path path, String title, Project project, String cachedId, boolean reveal) {
+        load(path, title, project, cachedId, null, null, reveal, TextEncoding.AUTO);
     }
 
-    private void load(Path path, String title, Project project, String cachedId, String remoteUrl, boolean reveal, String encoding) {
+    private void load(Path path, String title, Project project, String cachedId, ZlibSource.Session zlibSession,
+                      ZlibSource.SearchResult zlibBook, boolean reveal, String encoding) {
         boolean importing = cachedId == null;
         loading = true;
         resetClock();
-        new Task.Backgroundable(project, remoteUrl != null ? "下载 TXT 小说" : importing ? "导入小说" : "恢复小说进度", true) {
+        String taskTitle = zlibBook != null ? "下载 Z-Library 书籍：" + zlibBook.title()
+                : importing ? "导入小说" : "恢复小说进度";
+        new Task.Backgroundable(project, taskTitle, true) {
             NovelBook loaded;
             String loadedTitle = title;
             @Override public void run(ProgressIndicator indicator) {
                 try {
                     if (cachedId != null) loaded = NovelShelf.read(cacheDirectory(), cachedId);
-                    else if (remoteUrl == null) {
-                        if (path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".epub")) {
-                            var epub = EpubBook.read(path, indicator::checkCanceled);
-                            loaded = epub.book();
-                            loadedTitle = epub.title();
-                        } else loaded = NovelBook.fromText(TextEncoding.decode(
-                                NovelBook.readBytes(path, indicator::checkCanceled), encoding).text());
-                    }
-                    else {
-                        var download = QishuxiaSource.download(remoteUrl, indicator::checkCanceled);
+                    else if (zlibBook == null) {
+                        var imported = BookImporter.read(path, null, path.getFileName().toString(), encoding,
+                                indicator::checkCanceled);
+                        loaded = imported.book();
+                        loadedTitle = imported.title();
+                    } else {
+                        var download = ZlibSource.download(zlibSession, zlibBook, indicator::checkCanceled);
                         loaded = download.book();
                         loadedTitle = download.title();
                     }
@@ -197,13 +242,44 @@ public final class NovelReader implements PersistentStateComponent<NovelReader.R
 
     @Override public void mousePressed(EditorMouseEvent event) {
         var mouse = event.getMouseEvent();
+        if (event.getInlay() != inlay) suppressNextRightRelease = false;
         if (disposed || !state.enabled || !hasBook() || inlay == null || event.getInlay() != inlay
-                || event.isConsumed() || !SwingUtilities.isLeftMouseButton(mouse)
-                || mouse.isPopupTrigger() || mouse.isControlDown() || mouse.getClickCount() != 1) return;
+                || event.isConsumed()) return;
+        boolean rightClick = SwingUtilities.isRightMouseButton(mouse) || mouse.isPopupTrigger()
+                || (SwingUtilities.isLeftMouseButton(mouse) && mouse.isControlDown());
+        if (rightClick) {
+            event.consume();
+            mouse.consume();
+            suppressNextRightRelease = true;
+            setEnabled(false);
+            return;
+        }
+        if (!SwingUtilities.isLeftMouseButton(mouse) || mouse.getClickCount() != 1) return;
         // Consume before the editor moves the caret underneath this block inlay.
         event.consume();
-        turn(1);
-        render(event.getEditor());
+        int delta = inlay.getRenderer().clickDelta(mouse.getY(), inlay.getBounds());
+        if (delta != 0) {
+            turn(delta);
+            render(event.getEditor());
+        }
+    }
+
+    @Override public void mouseReleased(EditorMouseEvent event) {
+        if (!suppressNextRightRelease) return;
+        suppressNextRightRelease = false;
+        var mouse = event.getMouseEvent();
+        if (SwingUtilities.isRightMouseButton(mouse) || mouse.isPopupTrigger()) {
+            event.consume();
+            mouse.consume();
+        }
+    }
+
+    @Override public void mouseClicked(EditorMouseEvent event) {
+        var mouse = event.getMouseEvent();
+        if (event.getInlay() == inlay && SwingUtilities.isRightMouseButton(mouse)) {
+            event.consume();
+            mouse.consume();
+        }
     }
 
     public synchronized void toggle() {
@@ -292,8 +368,9 @@ public final class NovelReader implements PersistentStateComponent<NovelReader.R
                 + ":" + editor.getColorsScheme().getEditorFontSize2D() + ":" + attributes;
         if (inlay != null && inlay.isValid() && inlay.getOffset() == offset && key.equals(renderKey)) return;
         clearInlay();
+        String manualHint = state.displayLines > 1 ? "手动 · 首行上翻/末行下翻" : "手动 · 点击下翻";
         String status = (page() + 1) + "/" + book.pages().size() + " · "
-                + (state.playing ? "自动 · " + state.intervalSeconds + "秒" : "手动 · 点击下一页");
+                + (state.playing ? "自动 · " + state.intervalSeconds + "秒" : manualHint);
         inlay = editor.getInlayModel().addBlockElement(offset, false, true, 0,
                 new NovelRenderer(editor, book, position(), state.displayLines, status));
         renderKey = key;

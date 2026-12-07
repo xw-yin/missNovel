@@ -29,6 +29,12 @@ public final class NovelShelfTest {
             } catch (java.util.concurrent.CancellationException expected) { }
             Files.delete(temp.resolve(second.id() + ".txt"));
             NovelBookTest.check(NovelShelf.list(temp, titles, Map.of(), "", () -> {}).size() == 1, "missing cache excluded despite saved title");
+            Files.writeString(temp.resolve(first.id() + ".chapters"), "dummy");
+            NovelShelf.delete(temp, first.id());
+            NovelBookTest.check(!Files.exists(temp.resolve(first.id() + ".txt"))
+                    && !Files.exists(temp.resolve(first.id() + ".chapters")), "delete removes both txt and chapters cache");
+            try { NovelShelf.delete(temp, "../outside"); throw new AssertionError("unsafe ID deleted"); }
+            catch (IllegalArgumentException expected) { }
         } finally {
             try (var paths = Files.walk(temp)) {
                 for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);

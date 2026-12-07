@@ -18,7 +18,8 @@ find src/test/java -name '*.java' > build/tests.txt
 "$jdk/bin/javac" -proc:none --release 21 -encoding UTF-8 -cp "build/classes:$studio/lib/*" -d build/test-classes @build/tests.txt
 "$jdk/bin/java" -ea -Djava.awt.headless=true -cp "build/test-classes:build/classes:$studio/lib/*" dev.novelinlay.NovelBookTest
 "$jdk/bin/java" -ea -cp "build/test-classes:build/classes:$studio/lib/*" dev.novelinlay.NovelShelfTest
-"$jdk/bin/java" -ea --add-modules jdk.httpserver -cp "build/test-classes:build/classes:$studio/lib/*" dev.novelinlay.QishuxiaSourceTest
+"$jdk/bin/java" -ea --add-modules jdk.httpserver -cp "build/test-classes:build/classes:$studio/lib/*" dev.novelinlay.ZlibSourceTest
+"$jdk/bin/java" -ea -cp "build/test-classes:build/classes:$studio/lib/*" dev.novelinlay.BookFormatsTest
 "$jdk/bin/java" -ea -cp "build/test-classes:build/classes:$studio/lib/*" dev.novelinlay.EpubBookTest
 "$jdk/bin/java" -ea -cp "build/test-classes:build/classes:$studio/lib/*" dev.novelinlay.TextEncodingTest
 "$jdk/bin/jar" --create --file build/package/novel-inlay/lib/novel-inlay.jar -C build/classes .
