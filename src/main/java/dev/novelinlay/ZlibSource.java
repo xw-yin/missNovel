@@ -295,7 +295,14 @@ final class ZlibSource {
         var root = parseEapiJson(metaResp);
         if (SimpleJson.asInt(root.get("success"), 0) != 1) {
             String err = SimpleJson.asString(root.get("error"));
-            throw new IOException(err.isBlank() ? "获取下载链接失败，可能已达到今日下载上限或登录已失效。" : err);
+            if (err.isBlank()) {
+                throw new IOException("获取下载链接失败，可能已达到今日下载上限或登录已失效。");
+            }
+            String lower = err.toLowerCase(Locale.ROOT);
+            if (lower.contains("credential") || lower.contains("auth") || lower.contains("unauthorized")) {
+                throw new IOException(err + "（请通过 Tools → Novel Inlay → Z-Library 账号登录… 重新登录并校验）");
+            }
+            throw new IOException(err);
         }
         String downloadLink = "";
         var fileObj = SimpleJson.asObject(root.get("file"));

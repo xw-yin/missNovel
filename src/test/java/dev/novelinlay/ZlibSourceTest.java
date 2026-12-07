@@ -38,6 +38,17 @@ public final class ZlibSourceTest {
         try { ZlibSource.parseCookies("remix_userid=123"); throw new AssertionError("Accepted incomplete cookies"); }
         catch (IllegalArgumentException expected) { }
 
+        String payload = ZlibCredentials.encodePayload("7591158", "key-xyz:part");
+        var decodedSession = ZlibCredentials.decodePayload("https://z-lib.gd", payload);
+        check(decodedSession != null && decodedSession.userId().equals("7591158")
+                && decodedSession.userKey().equals("key-xyz:part")
+                && decodedSession.domain().equals("https://z-lib.gd"),
+                "ZlibCredentials roundtrips userId and userKey inside payload");
+        for (String legacy : new String[]{null, "", "   ", "key-only-without-colon", ":key", "123:"}) {
+            check(ZlibCredentials.decodePayload("https://z-lib.gd", legacy) == null,
+                    "ZlibCredentials rejects legacy/incomplete payload: " + legacy);
+        }
+
         // Local mock EAPI server + separate-origin mock CDN server
         HttpServer cdn = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         AtomicReference<String> cdnCookieSeen = new AtomicReference<>();

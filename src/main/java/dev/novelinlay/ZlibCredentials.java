@@ -13,28 +13,39 @@ import java.util.List;
 
 /** Secure IDE credential storage and proxy-aware HTTP connection opener for Z-Library. */
 final class ZlibCredentials {
+    private static final String ACCOUNT_SLOT = "session";
     private static final CredentialAttributes ATTRIBUTES =
-            new CredentialAttributes("dev.novelinlay.zlib", "session");
+            new CredentialAttributes("dev.novelinlay.zlib", ACCOUNT_SLOT);
 
     private ZlibCredentials() { }
 
-    static Credentials load() {
-        if (ApplicationManager.getApplication() == null) return null;
-        return PasswordSafe.getInstance().get(ATTRIBUTES);
+    static String encodePayload(String userId, String userKey) {
+        if (userId == null || userId.isBlank() || userKey == null || userKey.isBlank()) {
+            throw new IllegalArgumentException("Z-Library 凭据不能为空。");
+        }
+        return userId.strip() + ":" + userKey.strip();
+    }
+
+    static ZlibSource.Session decodePayload(String domain, String payload) {
+        if (payload == null || payload.isBlank()) return null;
+        int sep = payload.indexOf(':');
+        if (sep <= 0 || sep >= payload.length() - 1) return null;
+        String userId = payload.substring(0, sep).strip();
+        String userKey = payload.substring(sep + 1).strip();
+        if (userId.isEmpty() || userKey.isEmpty()) return null;
+        return new ZlibSource.Session(domain, userId, userKey);
     }
 
     static ZlibSource.Session loadSession(String domain) {
-        Credentials creds = load();
+        if (ApplicationManager.getApplication() == null) return null;
+        Credentials creds = PasswordSafe.getInstance().get(ATTRIBUTES);
         if (creds == null) return null;
-        String userId = creds.getUserName();
-        String userKey = creds.getPasswordAsString();
-        if (userId == null || userId.isBlank() || userKey == null || userKey.isBlank()) return null;
-        return new ZlibSource.Session(domain, userId.strip(), userKey.strip());
+        return decodePayload(domain, creds.getPasswordAsString());
     }
 
     static void save(String userId, String userKey) {
         if (ApplicationManager.getApplication() == null) return;
-        PasswordSafe.getInstance().set(ATTRIBUTES, new Credentials(userId.strip(), userKey.strip()));
+        PasswordSafe.getInstance().set(ATTRIBUTES, new Credentials(ACCOUNT_SLOT, encodePayload(userId, userKey)));
     }
 
     static void clear() {
